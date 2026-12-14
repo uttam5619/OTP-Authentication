@@ -1,0 +1,9 @@
+model OTP {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  otpHash   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("otps")
+}
