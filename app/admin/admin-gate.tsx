@@ -4,27 +4,28 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { clearVerified, getVerifiedEmail } from "@/app/lib/authSession";
 
-// sessionStorage doesn't notify same-tab changes, so there is nothing to subscribe to.
-const subscribe = () => () => {};
-// On the server we can't know yet: `undefined` means "still checking".
-const getServerSnapshot = () => undefined;
+// Reads the verified email from sessionStorage. On the server it is `undefined`
+// (unknown); in the browser it is the email, or `null` if not verified.
+const useVerifiedEmail = () =>
+  useSyncExternalStore(() => () => {}, getVerifiedEmail, () => undefined);
 
-// Shows the admin page only after the user has verified their OTP on /auth.
+// Only shows the admin page to users who verified their OTP on /auth.
 export default function AdminGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const email = useSyncExternalStore(subscribe, getVerifiedEmail, getServerSnapshot);
+  const email = useVerifiedEmail();
 
   useEffect(() => {
     if (email === null) router.replace("/auth");
   }, [email, router]);
 
   if (!email) {
-    return (
-      <main className="flex flex-1 items-center justify-center p-10 text-sm text-zinc-500">
-        {email === null ? "Redirecting to sign in..." : "Checking access..."}
-      </main>
-    );
+    return <main className="flex flex-1 items-center justify-center p-10 text-sm text-zinc-500">Loading...</main>;
   }
+
+  const signOut = () => {
+    clearVerified();
+    router.replace("/auth");
+  };
 
   return (
     <>
@@ -32,14 +33,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
         <span>
           Signed in as <strong className="text-foreground">{email}</strong>
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            clearVerified();
-            router.replace("/auth");
-          }}
-          className="rounded-md border border-black/10 px-3 py-1.5 transition hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
-        >
+        <button onClick={signOut} className="rounded-md border border-black/10 px-3 py-1.5 hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5">
           Sign out
         </button>
       </div>
